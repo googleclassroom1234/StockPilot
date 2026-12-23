@@ -48,7 +48,7 @@ async function predict(){
  try{
   const r=await fetch(url+"/api/model/predict?symbol="+encodeURIComponent($("#mlTicker").value));
   const d=await r.json();if(!r.ok)throw new Error(d.detail||"Prediction unavailable");
-  $("#mlPrediction").textContent=d.ticker+": "+(d.probability_positive_5d*100).toFixed(1)+"% estimated probability of positive 5-session return. "+d.interpretation;
+  $("#mlPrediction").textContent=d.ticker+": "+(d.probability_positive_5d*100).toFixed(1)+"% raw model score for positive 5-session direction (not calibrated). "+d.interpretation;
  }catch(e){$("#mlPrediction").textContent=e.message;}
 }
 $("#trainModel").textContent="Refresh model report ↗";
