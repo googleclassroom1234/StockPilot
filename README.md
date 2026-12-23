@@ -11,7 +11,7 @@ StockPilot is a research-first quant dashboard with a SnowballzV2-inspired dark 
 - **Backtesting:** momentum and mean-reversion examples run on downloaded daily close history, with a buy-and-hold comparison, transaction-cost assumption, drawdown and Sharpe estimate.
 - **Paper portfolio:** $100,000 virtual starting cash, simulated buy/sell orders and mark-to-snapshot positions stored in the browser.
 - **Price alerts:** browser-local thresholds checked when the dashboard refreshes; they do not send push, email or SMS.
-- **AI Lab:** optional FastAPI endpoint trains a gradient-boosted five-session direction classifier and reports chronological holdout metrics.
+- **AI Lab:** GitHub Actions trains a multi-symbol gradient-boosted five-session direction classifier after each new market snapshot and publishes out-of-sample metrics plus per-symbol estimates. An optional FastAPI endpoint also supports manual single-symbol experiments.
 - **Backend:** FastAPI market quotes/history/scanner, historical backtests, model training/prediction and server-side paper-account endpoints.
 - **CI checks:** Python compilation/import and JavaScript syntax validation.
 
@@ -25,7 +25,7 @@ The first automated data refresh may take several minutes. The dashboard will sh
 
 ## Optional API deployment
 
-The static dashboard and the API are separate. The market snapshot, browser-local paper portfolio, watchlist, alerts and historical backtester work from GitHub Pages without an API server. AI model training/prediction and the server-side paper-account API need the FastAPI service.
+The static dashboard and the API are separate. Market snapshots, the automatically trained ML report, browser-local paper portfolio, watchlist, alerts and historical backtester work from GitHub Pages without an API server. The FastAPI service adds manual model experiments and server-side paper-account endpoints.
 
 1. Open the repository's `render.yaml` Blueprint configuration.
 2. Use Render's Blueprint deployment flow: https://render.com/deploy?repo=https://github.com/googleclassroom1234/StockPilot
@@ -57,7 +57,7 @@ Health: http://127.0.0.1:8000/api/health
 ## Research and risk notes
 
 - Yahoo Finance through yfinance is a convenient public data source, not a guaranteed or exchange-certified feed. This is not tick-by-tick streaming.
-- The scanner score is a transparent technical heuristic, **not** an AI prediction or probability of profit.
+- The scanner score is a transparent technical heuristic, **not** a probability of profit. The AI Lab probabilities are statistical estimates for a five-session positive-return label, not a probability that a trade will make money. The training set uses a fixed current symbol universe and can contain survivorship/selection bias.
 - The ML classifier's label is whether the next five-session return is positive. A chronological holdout is included, but one holdout is not enough to establish a robust edge. Use walk-forward validation, multiple market regimes, and realistic costs.
 - Backtests are hypothetical and do not fully model spread, market impact, taxes, borrow availability, corporate-action timing or order execution.
 - Paper orders never reach a broker. No live-trading integration or live order execution is included.
