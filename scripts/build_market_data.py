@@ -52,3 +52,5 @@ if __name__ == "__main__":
     main()
 
 # Trigger the first automated market snapshot build.
+
+# Refresh pipeline now rebases its generated commit before publishing.
