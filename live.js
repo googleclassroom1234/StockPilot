@@ -122,6 +122,11 @@ async function refreshData(){
     $("#connectionState").textContent="WAITING";
     $("#apiStatus").textContent="Market snapshot unavailable: "+err.message;
     $("#chartDataCaption").textContent="Automated market data is waiting for its first successful refresh.";
+    if($("#opportunityRows")) $("#opportunityRows").innerHTML='<tr><td colspan="5">Waiting for market data snapshot.</td></tr>';
+    if($("#scannerRows")) $("#scannerRows").innerHTML='<tr><td colspan="8">Waiting for market data snapshot.</td></tr>';
+    ["spxValue","qqqValue","diaValue"].forEach(id=>{if($("#"+id)) $("#"+id).textContent="—";});
+    const canvas=$("#marketChart"); if(canvas&&window.Chart.getChart(canvas)) window.Chart.getChart(canvas).destroy();
+    const tag=document.querySelector(".page-heading .demo-tag"); if(tag) tag.textContent="WAITING FOR FEED";
   }
 }
 async function trainModel(){
