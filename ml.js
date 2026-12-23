@@ -7,7 +7,7 @@ const base=()=> (localStorage.getItem("sp-api-base")||"").replace(/\/$/,"");
 function showPrediction(){
  const ticker=$("#mlTicker").value;
  const p=report?.predictions?.find(x=>x.ticker===ticker);
- $("#mlPrediction").textContent=p?ticker+": "+(p.probability_positive_5d*100).toFixed(1)+"% model estimate of a positive next-five-session return. Research only.":"No published prediction for "+ticker+".";
+ $("#mlPrediction").textContent=p?ticker+": "+(p.probability_positive_5d*100).toFixed(1)+"% raw model score for positive next-five-session direction; not calibrated. Research only.":"No published prediction for "+ticker+".";
 }
 async function loadReport(){
  try{
@@ -20,11 +20,11 @@ async function loadReport(){
   $("#mlPrecision").textContent=(m.precision*100).toFixed(1)+"%";
   $("#mlAuc").textContent=m.roc_auc==null?"N/A":m.roc_auc.toFixed(3);
   $("#mlRows").textContent=report.test_rows;
-  $("#mlStatus").textContent="Auto-trained "+new Date(report.trained_at).toLocaleString()+" · "+report.training_rows+" training rows · "+report.symbols+" symbols. "+report.warning;
+  $("#mlStatus").textContent="Auto-trained "+new Date(report.trained_at).toLocaleString()+" · "+report.training_rows+" training rows · "+report.symbols+" symbols. "+(m.roc_auc!=null&&m.roc_auc<0.55?"Holdout AUC is near random (0.50); no predictive edge has been demonstrated. ":"")+report.warning;
   $("#modelStatusText").textContent="Model trained · "+report.symbols+" symbols";
   $("#modelProgress").style.width="100%";
   const list=$("#mlPredictions");
-  if(list)list.innerHTML=report.predictions.slice(0,8).map(p=>'<div class="activity"><i class="activity-icon blue">◈</i><div><b>'+escapeHtml(p.ticker)+' · '+(p.probability_positive_5d*100).toFixed(1)+'%</b><small>5-session estimate · RSI '+p.rsi_14+' · '+p.as_of+'</small></div></div>').join("");
+  if(list)list.innerHTML=report.predictions.slice(0,8).map(p=>'<div class="activity"><i class="activity-icon blue">◈</i><div><b>'+escapeHtml(p.ticker)+' · '+(p.probability_positive_5d*100).toFixed(1)+'%</b><small>raw model score · RSI '+p.rsi_14+' · '+p.as_of+'</small></div></div>').join("");
   showPrediction();
  }catch(e){$("#mlStatus").textContent=e.message;}
 }
