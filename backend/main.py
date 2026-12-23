@@ -198,7 +198,8 @@ def train_model(req: TrainRequest):
     model = HistGradientBoostingClassifier(max_iter=120, learning_rate=.06, max_leaf_nodes=7,
                                            l2_regularization=2, random_state=42)
     model.fit(x_train,y_train)
-    probability_matrix = model.predict_proba(x_test)\n    probabilities = probability_matrix[:,1] if probability_matrix.shape[1] > 1 else np.full(len(x_test), float(model.classes_[0]))
+    probability_matrix = model.predict_proba(x_test)
+    probabilities = probability_matrix[:,1] if probability_matrix.shape[1] > 1 else np.full(len(x_test), float(model.classes_[0]))
     predictions = (probabilities >= .5).astype(int)
     metrics = {"accuracy":round(float(accuracy_score(y_test,predictions)),3),
                "precision":round(float(precision_score(y_test,predictions,zero_division=0)),3)}
