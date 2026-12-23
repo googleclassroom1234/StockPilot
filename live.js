@@ -28,13 +28,13 @@ function goPage(name){
 function renderScanner(){
   if(!snapshot || !$("#scannerRows")) return;
   const q=($("#symbolSearch")?.value||"").toLowerCase(), filter=$("#signalFilter")?.value||"all", sort=$("#sortFilter")?.value||"score";
-  let data=snapshot.quotes.filter(x=>x.ticker.toLowerCase().includes(q) && (filter==="all"||x.signal===filter));
+  let data=snapshot.quotes.filter(x=>x.ticker.toLowerCase().includes(q) && (filter==="all"||x.signal===filter)).map(x=>quote(x.ticker)||x);
   data.sort((a,b)=>sort==="change"?b.change_pct-a.change_pct:sort==="ticker"?a.ticker.localeCompare(b.ticker):b.score-a.score);
-  $("#scannerRows").innerHTML=data.map(x=>'<tr><td><span class="ticker">'+safe(x.ticker)+'</span><span class="company">Market data</span></td><td>'+fmt(x.price)+'</td><td class="'+(x.change_pct>=0?"positive":"negative")+'">'+pct(x.change_pct)+'</td><td>'+x.rsi+'</td><td>'+pct(x.momentum_20d_pct)+'</td><td><span class="signal '+(x.signal==="Bullish"?"bull":x.signal==="Watch"?"watch":"neutral")+'">'+x.signal+'</span></td><td class="score">'+x.score+'/100</td><td><button class="remove-watch" data-add="'+safe(x.ticker)+'" title="Add to watchlist">＋</button></td></tr>').join("")||'<tr><td colspan="8">No matching symbols.</td></tr>';
+  $("#scannerRows").innerHTML=data.map(x=>'<tr><td><span class="ticker">'+safe(x.ticker)+'</span><span class="company">'+(x.is_live?'LIVE quote':'Daily snapshot')+'</span></td><td>'+fmt(x.price)+'</td><td class="'+(x.change_pct>=0?"positive":"negative")+'">'+pct(x.change_pct)+'</td><td>'+x.rsi+'</td><td>'+pct(x.momentum_20d_pct)+'</td><td><span class="signal '+(x.signal==="Bullish"?"bull":x.signal==="Watch"?"watch":"neutral")+'">'+x.signal+'</span></td><td class="score">'+x.score+'/100</td><td><button class="remove-watch" data-add="'+safe(x.ticker)+'" title="Add to watchlist">＋</button></td></tr>').join("")||'<tr><td colspan="8">No matching symbols.</td></tr>';
 }
 function renderTop(){
   if(!snapshot||!$("#opportunityRows"))return;
-  $("#opportunityRows").innerHTML=snapshot.quotes.slice(0,5).map(x=>'<tr><td><span class="ticker">'+safe(x.ticker)+'</span><span class="company">Market data</span></td><td>'+fmt(x.price)+'</td><td class="'+(x.change_pct>=0?"positive":"negative")+'">'+pct(x.change_pct)+'</td><td><span class="signal '+(x.signal==="Bullish"?"bull":x.signal==="Watch"?"watch":"neutral")+'">'+x.signal+'</span></td><td class="score">'+x.score+'</td></tr>').join("");
+  $("#opportunityRows").innerHTML=snapshot.quotes.slice(0,5).map(x=>quote(x.ticker)||x).map(x=>'<tr><td><span class="ticker">'+safe(x.ticker)+'</span><span class="company">Market data</span></td><td>'+fmt(x.price)+'</td><td class="'+(x.change_pct>=0?"positive":"negative")+'">'+pct(x.change_pct)+'</td><td><span class="signal '+(x.signal==="Bullish"?"bull":x.signal==="Watch"?"watch":"neutral")+'">'+x.signal+'</span></td><td class="score">'+x.score+'</td></tr>').join("");
 }
 function renderWatch(){
   const symbols=JSON.parse(localStorage.getItem("sp-watchlist")||'["NVDA","MSFT","AAPL","META"]');
@@ -158,7 +158,7 @@ async function trainModel(){
 async function predictModel(){try{const d=await api("/api/model/predict?symbol="+encodeURIComponent($("#mlTicker").value));$("#mlPrediction").textContent=d.ticker+": "+(d.probability_positive_5d*100).toFixed(1)+"% estimated probability of positive 5-session return. "+d.interpretation;}catch(e){$("#mlPrediction").textContent=e.message;}}
 async function checkBackend(){
   apiBase=$("#apiBaseInput").value.trim().replace(/\/$/,"");localStorage.setItem("sp-api-base",apiBase);
-  try{const d=await api("/api/health");$("#apiStatus").textContent="API online · "+d.mode+" · ML model "+(d.model_exists?"trained":"not trained");}
+  try{const d=await api("/api/health");$("#apiStatus").textContent="API online · "+d.mode+" · live quotes "+(d.live_quotes_configured?"configured":"need FINNHUB_API_KEY")+" · ML model "+(d.model_exists?"trained":"not trained");}
   catch(e){$("#apiStatus").textContent=apiBase?"API unavailable: "+e.message:"No backend URL configured. Market data feed works independently.";}
 }
 function bind(){
