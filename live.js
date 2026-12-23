@@ -9,7 +9,7 @@ const liveQuotes = new Map();
 let liveUniverse = [];
 let liveCursor = 0;
 let liveBusy = false;
-let apiBase = localStorage.getItem("sp-api-base") || "";
+let apiBase = (localStorage.getItem("sp-api-base") || "https://stockpilot-api-w2jt.onrender.com").replace(/\/$/, "");
 let paper = JSON.parse(localStorage.getItem("sp-paper") || "null") || {cash:100000,positions:{},orders:[]};
 let alerts = JSON.parse(localStorage.getItem("sp-alerts") || "[]");
 
