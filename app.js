@@ -1,32 +1,33 @@
-const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
-const assets=[
-{ticker:"NVDA",name:"NVIDIA",price:142.81,change:2.42,rsi:62,momentum:8.7,signal:"Bullish",score:91},
-{ticker:"MSFT",name:"Microsoft",price:428.76,change:1.14,rsi:57,momentum:5.2,signal:"Bullish",score:84},
-{ticker:"AAPL",name:"Apple",price:231.42,change:.38,rsi:53,momentum:2.1,signal:"Neutral",score:67},
-{ticker:"AMZN",name:"Amazon",price:214.09,change:-.62,rsi:46,momentum:-1.4,signal:"Watch",score:43},
-{ticker:"META",name:"Meta Platforms",price:612.34,change:1.86,rsi:59,momentum:6.3,signal:"Bullish",score:82},
-{ticker:"TSLA",name:"Tesla",price:338.12,change:-1.72,rsi:39,momentum:-5.8,signal:"Watch",score:38},
-{ticker:"GOOGL",name:"Alphabet",price:187.65,change:.74,rsi:54,momentum:3.4,signal:"Neutral",score:69},
-{ticker:"JPM",name:"JPMorgan Chase",price:245.18,change:.21,rsi:51,momentum:1.2,signal:"Neutral",score:61},
-{ticker:"AVGO",name:"Broadcom",price:229.47,change:2.08,rsi:64,momentum:7.1,signal:"Bullish",score:87},
-{ticker:"AMD",name:"AMD",price:119.83,change:-.34,rsi:48,momentum:.2,signal:"Watch",score:49}
-];
-let watchlist=JSON.parse(localStorage.getItem("sp-watchlist")||'["NVDA","MSFT","AAPL","META"]'),marketChart,btChart;
-function money(n){return "$"+n.toFixed(2)}function signalClass(s){return s==="Bullish"?"bull":s==="Watch"?"watch":"neutral"}
-function rows(data){return data.map(a=>`<tr><td><span class="ticker">${a.ticker}</span><span class="company">${a.name}</span></td><td>${money(a.price)}</td><td class="${a.change>=0?"positive":"negative"}">${a.change>=0?"+":""}${a.change.toFixed(2)}%</td><td>${a.rsi}</td><td>${a.momentum>=0?"+":""}${a.momentum.toFixed(1)}%</td><td><span class="signal ${signalClass(a.signal)}">${a.signal}</span></td><td class="score">${a.score}/100</td><td><button class="remove-watch" data-add="${a.ticker}" title="Add to watchlist">＋</button></td></tr>`).join("")}
-function renderTop(){let d=[...assets].sort((a,b)=>b.score-a.score).slice(0,5);$("#opportunityRows").innerHTML=d.map(a=>`<tr><td><span class="ticker">${a.ticker}</span><span class="company">${a.name}</span></td><td>${money(a.price)}</td><td class="${a.change>=0?"positive":"negative"}">${a.change>=0?"+":""}${a.change.toFixed(2)}%</td><td><span class="signal ${signalClass(a.signal)}">${a.signal}</span></td><td class="score">${a.score}</td></tr>`).join("")}
-function renderScanner(){let q=($("#symbolSearch")?.value||"").toLowerCase(),f=$("#signalFilter")?.value||"all",sort=$("#sortFilter")?.value||"score";let d=assets.filter(a=>(a.ticker+a.name).toLowerCase().includes(q)&&(f==="all"||a.signal===f));d.sort((a,b)=>sort==="change"?b.change-a.change:sort==="ticker"?a.ticker.localeCompare(b.ticker):b.score-a.score);$("#scannerRows").innerHTML=rows(d)||'<tr><td colspan="8">No matching symbols.</td></tr>'}
-function renderWatch(){let d=watchlist.map(t=>assets.find(a=>a.ticker===t)||{ticker:t,name:"Custom symbol",price:0,change:0});$("#watchRows").innerHTML=d.map(a=>`<div class="watch-item"><div><b>${a.ticker}</b><small>${a.name} · ${a.price?money(a.price):"Not in sample universe"}</small></div><button class="remove-watch" data-remove="${a.ticker}">Remove ×</button></div>`).join("")||'<p class="muted">Your watchlist is empty.</p>';localStorage.setItem("sp-watchlist",JSON.stringify(watchlist))}
-function nav(page){$$(".page").forEach(p=>p.classList.toggle("active",p.id==="page-"+page));$$(".nav-link[data-page]").forEach(a=>a.classList.toggle("active",a.dataset.page===page));$("#pageName").textContent=page[0].toUpperCase()+page.slice(1);$("#sidebar").classList.remove("open");if(page==="markets")renderScanner();if(page==="watchlist")renderWatch();if(location.hash!=="#"+page)history.replaceState(null,"","#"+page)}
-$("#nav").addEventListener("click",e=>{let a=e.target.closest("[data-page]");if(a){e.preventDefault();nav(a.dataset.page)}});document.addEventListener("click",e=>{let a=e.target.closest("[data-goto]");if(a){e.preventDefault();nav(a.dataset.goto)}let add=e.target.closest("[data-add]");if(add){if(!watchlist.includes(add.dataset.add))watchlist.push(add.dataset.add);renderWatch()}let rem=e.target.closest("[data-remove]");if(rem){watchlist=watchlist.filter(t=>t!==rem.dataset.remove);renderWatch()}let st=e.target.closest("[data-strategy]");if(st){nav("backtest");$("#btStrategy").value=st.dataset.strategy}});
-$("#menuBtn").onclick=()=>$("#sidebar").classList.toggle("open");
-$("#symbolSearch").addEventListener("input",renderScanner);$("#signalFilter").addEventListener("change",renderScanner);$("#sortFilter").addEventListener("change",renderScanner);
-$("#addWatch").onclick=()=>{let t=$("#watchInput").value.trim().toUpperCase().replace(/[^A-Z.]/g,"");if(t&&!watchlist.includes(t))watchlist.push(t);$("#watchInput").value="";renderWatch()};
-function series(n,start,drift,vol){let v=start,a=[];for(let i=0;i<n;i++){v*=1+drift+(Math.sin(i*.71)*vol+Math.cos(i*.23)*vol*.6);a.push(+v.toFixed(2))}return a}
-function chartConfig(ctx,labels,one,two){return new Chart(ctx,{type:"line",data:{labels,datasets:[{label:"S&P 500",data:one,borderColor:"#5aa2ff",backgroundColor:"#5aa2ff18",fill:true,tension:.35,pointRadius:0,borderWidth:2},{label:"Nasdaq 100",data:two,borderColor:"#66758e",backgroundColor:"transparent",tension:.35,pointRadius:0,borderWidth:1.5}]},options:{responsive:true,maintainAspectRatio:false,interaction:{intersect:false,mode:"index"},plugins:{legend:{display:false},tooltip:{backgroundColor:"#101827",borderColor:"#29364b",borderWidth:1,titleColor:"#dce4f2",bodyColor:"#9eabc0"}},scales:{x:{grid:{display:false},ticks:{color:"#68758b",maxTicksLimit:8,font:{size:9}}},y:{position:"right",grid:{color:"#1a2231"},ticks:{color:"#68758b",font:{size:9}}}}}})}
-function initChart(range="1M"){let n=range==="1M"?22:range==="3M"?66:range==="6M"?132:252,labels=Array.from({length:n},(_,i)=>"Day "+(i+1));if(marketChart)marketChart.destroy();marketChart=chartConfig($("#marketChart"),labels,series(n,5700,.0011,.007),series(n,20400,.00135,.009))}
-$("#chartRange").addEventListener("click",e=>{let b=e.target.closest("button[data-range]");if(!b)return;$$(".chart-controls button").forEach(x=>x.classList.toggle("selected",x===b));initChart(b.dataset.range)});
-function backtest(){let capital=Math.max(100,Number($("#capital").value)||10000),cost=(Number($("#cost").value)||0)/10000,mode=$("#btStrategy").value,n=252,price=series(n,100,.00045,.012),equity=capital,peak=capital,maxDD=0,returns=[],hold=capital,curve=[],benchmark=[];for(let i=1;i<n;i++){let daily=price[i]/price[i-1]-1;let avg=price.slice(Math.max(0,i-20),i).reduce((a,b)=>a+b,0)/Math.min(i,20);let prevAvg=price.slice(Math.max(0,i-21),i-1).reduce((a,b)=>a+b,0)/Math.max(1,Math.min(i-1,20));let pos=mode==="momentum"?(price[i-1]>avg?1:0):(price[i-1]<avg*.985?1:0);let prevPos=mode==="momentum"?(price[i-2]>(price.slice(Math.max(0,i-21),i-1).reduce((a,b)=>a+b,0)/Math.max(1,Math.min(i-1,20)))?1:0):(price[i-2]<prevAvg*.985?1:0);let r=pos*daily-(pos!==prevPos?cost:0);equity*=1+r;hold*=1+daily;peak=Math.max(peak,equity);maxDD=Math.min(maxDD,equity/peak-1);returns.push(r);curve.push(equity);benchmark.push(hold)}let total=equity/capital-1,bh=hold/capital-1,mean=returns.reduce((a,b)=>a+b,0)/returns.length,sd=Math.sqrt(returns.reduce((a,b)=>a+(b-mean)**2,0)/returns.length),sharpe=sd?mean/sd*Math.sqrt(252):0;$("#btReturn").textContent=(total*100).toFixed(2)+"%";$("#btBenchmark").textContent=(bh*100).toFixed(2)+"%";$("#btDrawdown").textContent=(maxDD*100).toFixed(2)+"%";$("#btSharpe").textContent=sharpe.toFixed(2);$("#btCaption").textContent=mode==="momentum"?"Moving-average momentum · 252 sample sessions":"Mean-reversion hypothesis · 252 sample sessions";if(btChart)btChart.destroy();btChart=new Chart($("#backtestChart"),{type:"line",data:{labels:curve.map((_,i)=>"D"+(i+1)),datasets:[{label:"Strategy",data:curve,borderColor:"#5aa2ff",pointRadius:0,tension:.2,borderWidth:2},{label:"Buy & hold",data:benchmark,borderColor:"#68758b",pointRadius:0,tension:.2,borderWidth:1.5}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:"#9eabc0",boxWidth:8,font:{size:10}}}},scales:{x:{grid:{display:false},ticks:{color:"#68758b",maxTicksLimit:7}},y:{grid:{color:"#1a2231"},ticks:{color:"#68758b"}}}}})}
-$("#runBacktest").onclick=backtest;$("#scanNow").onclick=()=>{nav("markets");$("#activityList").insertAdjacentHTML("afterbegin",'<div class="activity"><i class="activity-icon blue">⌁</i><div><b>Sample universe scan completed</b><small>10 symbols evaluated · demo dataset</small></div><time>NOW</time></div>')};$("#rescan").onclick=()=>{renderScanner();$("#rescan").textContent="Scan complete ✓";setTimeout(()=>$("#rescan").textContent="Rescan universe ↗",1300)};
-$("#refreshBtn").onclick=()=>{initChart();renderScanner()};$("#checkApi").onclick=async()=>{try{let r=await fetch("/api/health");let d=await r.json();$("#apiStatus").textContent="Backend connected · "+d.status;$("#connectionState").textContent="API"}catch{$("#apiStatus").textContent="Backend not connected — using local sample data."}};
-$("#btStrategy").value="momentum";renderTop();renderScanner();renderWatch();initChart();if(location.hash&&$("#page-"+location.hash.slice(1)))nav(location.hash.slice(1));
+(() => {
+"use strict";
+const $ = (s) => document.querySelector(s);
+const $$ = (s) => [...document.querySelectorAll(s)];
+
+function navigate(page) {
+  const target = $("#page-" + page);
+  if (!target) return;
+  $$(".page").forEach(section => section.classList.toggle("active", section === target));
+  $$(".nav-link[data-page]").forEach(link => link.classList.toggle("active", link.dataset.page === page));
+  const names = {ailab:"AI Lab",portfolio:"Paper portfolio"};
+  if ($("#pageName")) $("#pageName").textContent = names[page] || page.charAt(0).toUpperCase() + page.slice(1);
+  $("#sidebar")?.classList.remove("open");
+  if (location.hash !== "#" + page) history.replaceState(null, "", "#" + page);
+}
+$("#nav")?.addEventListener("click", event => {
+  const link = event.target.closest("[data-page]");
+  if (link) { event.preventDefault(); navigate(link.dataset.page); }
+});
+document.addEventListener("click", event => {
+  const link = event.target.closest("[data-goto]");
+  if (link) { event.preventDefault(); navigate(link.dataset.goto); }
+  const strategy = event.target.closest("[data-strategy]");
+  if (strategy) {
+    navigate("backtest");
+    const select = $("#btStrategy");
+    if (select) select.value = strategy.dataset.strategy;
+  }
+});
+$("#menuBtn")?.addEventListener("click", () => $("#sidebar")?.classList.toggle("open"));
+const page = location.hash.slice(1);
+if (page) navigate(page);
+})();
