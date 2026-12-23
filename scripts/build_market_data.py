@@ -32,7 +32,7 @@ def main():
             previous_close = float(close.loc[:latest_date].iloc[-2])
             change = (price/previous_close-1)*100
             score = int(np.clip(50 + float(last["mom"])*2 + (float(last["rsi"])-50)*.35,0,100))
-            signal = "Bullish" if score >= 68 and float(rsi.iloc[-1]) < 75 else ("Watch" if score < 43 or float(rsi.iloc[-1]) >= 75 else "Neutral")
+            signal = "Bullish" if score >= 68 and float(last["rsi"]) < 75 else ("Watch" if score < 43 or float(last["rsi"]) >= 75 else "Neutral")
             result["quotes"].append({"ticker":symbol,"price":round(price,2),"change_pct":round(change,2),
                 "rsi":round(float(last["rsi"]),1),"momentum_20d_pct":round(float(last["mom"]),2),
                 "volatility_annual_pct":round(float(last["vol"]),2),"signal":signal,"score":score,
