@@ -20,4 +20,5 @@ jobs:
       - run: python -m compileall -q backend scripts
       - run: node --check app.js
       - run: node --check live.js
+      - run: node --check ml.js
       - run: python -c "from backend.main import app; assert any(r.path == '/api/scan' for r in app.routes); print('StockPilot API imports and routes verified')"
