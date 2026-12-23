@@ -9,11 +9,3 @@ services:
     envVars:
       - key: PYTHON_VERSION
         value: 3.11.9
-      - key: DATABASE_PATH
-        value: /var/data/stockpilot.db
-      - key: MODEL_PATH
-        value: /var/data/stockpilot_model.joblib
-    disk:
-      name: stockpilot-data
-      mountPath: /var/data
-      sizeGB: 1
