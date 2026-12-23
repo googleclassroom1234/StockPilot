@@ -223,7 +223,7 @@ def paper_account():
     holdings, market_value = [], 0.0
     for p in positions:
         try:
-            price = quote_payload(p["ticker"],history(p["ticker"],"5d"))["price"]
+            price = quote_payload(p["ticker"],history(p["ticker"],"3mo"))["price"]
         except Exception:
             price = float(p["avg_cost"])
         value = price * p["quantity"]; market_value += value
@@ -236,7 +236,7 @@ def paper_account():
 @app.post("/api/paper/order")
 def paper_order(order: PaperOrder):
     ticker=order.ticker.upper()
-    price=quote_payload(ticker,history(ticker,"5d"))["price"]
+    price=quote_payload(ticker,history(ticker,"3mo"))["price"]
     with db() as c:
         c.execute("BEGIN IMMEDIATE")
         account=c.execute("SELECT cash FROM paper_account WHERE id=1").fetchone()
