@@ -1,5 +1,9 @@
 import os
 import sqlite3
+import json
+import urllib.parse
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import contextmanager
 from datetime import datetime, timezone, date
 from pathlib import Path
@@ -20,6 +24,7 @@ APP_DIR = Path(__file__).resolve().parent
 MODEL_PATH = Path(os.getenv("MODEL_PATH", str(APP_DIR / "stockpilot_model.joblib")))
 DB_PATH = Path(os.getenv("DATABASE_PATH", str(APP_DIR / "stockpilot.db")))
 DEFAULT_UNIVERSE = ["AAPL","MSFT","NVDA","AMZN","GOOGL","META","TSLA","AVGO","AMD","NFLX","COST","JPM","LLY","WMT","ORCL","CRM","QCOM","MU","PLTR","SPY","QQQ","IWM","DIA","XLF","XLK"]
+FINNHUB_API_KEY = os.getenv("FINNHUB_API_KEY", "").strip()
 
 app = FastAPI(title="StockPilot Quant API", version="1.0.0", description="Market research, ML experiments and paper trading. No live broker execution.")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
@@ -125,8 +130,62 @@ def root():
 
 @app.get("/api/health")
 def health():
-    return {"status":"ok","mode":"research_and_paper","market_data":"yfinance","model_exists":MODEL_PATH.exists(),
+    return {"status":"ok","mode":"research_and_paper","market_data":"yfinance","live_quotes_configured":bool(FINNHUB_API_KEY),"model_exists":MODEL_PATH.exists(),
             "timestamp":datetime.now(timezone.utc).isoformat()}
+
+@app.get("/api/market/live")
+def live_market_quotes(symbols: str = Query(..., min_length=1)):
+    """Fetch a bounded batch of real-time US quotes through Finnhub.
+    The free Finnhub tier is intended for personal use; commercial display needs an appropriate license.
+    """
+    if not FINNHUB_API_KEY:
+        raise HTTPException(503, "Live quotes are not configured. Add FINNHUB_API_KEY to the backend environment.")
+    tickers = list(dict.fromkeys(s.strip().upper() for s in symbols.split(",") if s.strip()))
+    if not tickers or len(tickers) > 30:
+        raise HTTPException(400, "Request between 1 and 30 symbols per batch.")
+    for ticker in tickers:
+        if not ticker.replace(".", "").replace("-", "").isalnum() or len(ticker) > 12:
+            raise HTTPException(400, f"Invalid ticker: {ticker}")
+
+    def fetch_one(ticker):
+        query = urllib.parse.urlencode({"symbol": ticker})
+        request = urllib.request.Request(
+            f"https://finnhub.io/api/v1/quote?{query}",
+            headers={"X-Finnhub-Token": FINNHUB_API_KEY, "Accept": "application/json"}
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=12) as response:
+                payload = json.loads(response.read().decode("utf-8"))
+            price = float(payload.get("c") or 0)
+            previous = float(payload.get("pc") or 0)
+            if price <= 0 or previous <= 0:
+                return ticker, None, "No current quote"
+            return ticker, {
+                "ticker": ticker, "price": round(price, 4),
+                "change_pct": round(float(payload.get("dp") or 0), 3),
+                "change": round(float(payload.get("d") or 0), 4),
+                "previous_close": round(previous, 4),
+                "high": payload.get("h"), "low": payload.get("l"),
+                "open": payload.get("o"),
+                "as_of": datetime.now(timezone.utc).isoformat(),
+                "source": "Finnhub real-time US quote", "is_live": True
+            }, None
+        except Exception as exc:
+            return ticker, None, str(exc)
+
+    results, errors = [], []
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        futures = [pool.submit(fetch_one, ticker) for ticker in tickers]
+        for future in as_completed(futures):
+            ticker, quote, error = future.result()
+            if quote:
+                results.append(quote)
+            elif error:
+                errors.append({"ticker": ticker, "error": error})
+    results.sort(key=lambda item: tickers.index(item["ticker"]))
+    return {"quotes": results, "errors": errors, "count": len(results),
+            "as_of": datetime.now(timezone.utc).isoformat(),
+            "source": "Finnhub real-time US quotes"}
 
 @app.get("/api/market/quote")
 def market_quote(symbol: str = Query(..., min_length=1, max_length=12)):
