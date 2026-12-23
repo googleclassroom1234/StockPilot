@@ -1,0 +1,34 @@
+name: Train StockPilot research model
+on:
+  push:
+    branches: [main]
+    paths:
+      - "data/market.json"
+      - "scripts/train_model.py"
+  schedule:
+    - cron: "47 21 * * 1-5"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: stockpilot-model
+  cancel-in-progress: false
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install numpy pandas scikit-learn
+      - run: python scripts/train_model.py
+      - name: Publish model report
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/model.json
+          git diff --cached --quiet || git commit -m "Update StockPilot model report"
+          git pull --rebase origin main
+          git push
