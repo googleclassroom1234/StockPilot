@@ -1,5 +1,6 @@
 import os
 import sqlite3
+from contextlib import contextmanager
 from datetime import datetime, timezone, date
 from pathlib import Path
 from typing import Literal
@@ -39,10 +40,18 @@ class PaperOrder(BaseModel):
     side: Literal["buy","sell"]
     quantity: float = Field(gt=0, le=1000000)
 
+@contextmanager
 def db():
-    conn = sqlite3.connect(DB_PATH)
+    conn = sqlite3.connect(DB_PATH, timeout=15)
     conn.row_factory = sqlite3.Row
-    return conn
+    try:
+        yield conn
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
 
 def init_db():
     with db() as c:
