@@ -5,11 +5,15 @@ const fmt = (n) => "$" + Number(n || 0).toLocaleString("en-US",{minimumFractionD
 const pct = (n) => (n >= 0 ? "+" : "") + Number(n || 0).toFixed(2) + "%";
 const safe = (s) => String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 let snapshot = null;
+const liveQuotes = new Map();
+let liveUniverse = [];
+let liveCursor = 0;
+let liveBusy = false;
 let apiBase = localStorage.getItem("sp-api-base") || "";
 let paper = JSON.parse(localStorage.getItem("sp-paper") || "null") || {cash:100000,positions:{},orders:[]};
 let alerts = JSON.parse(localStorage.getItem("sp-alerts") || "[]");
 
-function quote(ticker){return snapshot?.quotes?.find(q=>q.ticker===ticker.toUpperCase()) || null;}
+function quote(ticker){const t=ticker.toUpperCase(),live=liveQuotes.get(t);if(live&&Date.now()-live.receivedAt<5*60*1000){const base=snapshot?.quotes?.find(q=>q.ticker===t)||{};return {...base,...live.quote};}return snapshot?.quotes?.find(q=>q.ticker===t)||null;}
 function savePaper(){localStorage.setItem("sp-paper",JSON.stringify(paper));}
 function saveAlerts(){localStorage.setItem("sp-alerts",JSON.stringify(alerts));}
 function goPage(name){
@@ -41,11 +45,11 @@ function renderMarket(){
   renderScanner();renderTop();renderWatch();
   const map=[["SPY","spxValue","spxChange"],["QQQ","qqqValue","qqqChange"],["DIA","diaValue","diaChange"]];
   map.forEach(([t,v,c])=>{const q=quote(t);if(q){$( "#"+v).textContent=fmt(q.price);$("#"+c).textContent=pct(q.change_pct)+" today";$("#"+c).className="stat-foot "+(q.change_pct>=0?"positive":"negative");}});
-  $("#connectionState").textContent="HOURLY";
-  $("#chartDataCaption").textContent="Yahoo Finance daily history · snapshot refreshed "+new Date(snapshot.generated_at).toLocaleString();
+  $("#connectionState").textContent=liveQuotes.size?"LIVE":"DAILY";
+  $("#chartDataCaption").textContent="Daily historical chart · snapshot "+new Date(snapshot.generated_at).toLocaleString()+" · live quote overlay "+(liveQuotes.size?"enabled":"waiting for backend");
   const demo=document.querySelector(".page-heading .demo-tag"); if(demo) demo.textContent="MARKET SNAPSHOT";
-  if(snapshot.errors?.length) $("#apiStatus").textContent="Feed loaded with "+snapshot.errors.length+" symbol errors.";
-  else $("#apiStatus").textContent="Market snapshot loaded · "+snapshot.quotes.length+" symbols · "+new Date(snapshot.generated_at).toLocaleString();
+  if(snapshot.errors?.length) $("#apiStatus").textContent="Daily snapshot loaded with "+snapshot.errors.length+" symbol errors.";
+  else $("#apiStatus").textContent="Daily history loaded · "+snapshot.quotes.length+" symbols · "+new Date(snapshot.generated_at).toLocaleString();
   renderMarketChart();
   checkAlerts();
 }
@@ -111,6 +115,20 @@ async function api(path,options={}){
   if(!response.ok)throw new Error(data.detail||"API request failed");
   return data;
 }
+async function refreshLiveQuotes(){
+  if(liveBusy||!apiBase||!snapshot?.quotes?.length)return;
+  liveBusy=true;
+  try{
+    if(!liveUniverse.length)liveUniverse=snapshot.quotes.map(q=>q.ticker);
+    const batch=liveUniverse.slice(liveCursor,liveCursor+30);
+    liveCursor=(liveCursor+30)%liveUniverse.length;
+    const d=await api("/api/market/live?symbols="+encodeURIComponent(batch.join(",")));
+    (d.quotes||[]).forEach(q=>liveQuotes.set(q.ticker,{quote:q,receivedAt:Date.now()}));
+    renderMarket();
+    $("#apiStatus").textContent="Live quotes · "+liveQuotes.size+"/"+liveUniverse.length+" symbols cached · Finnhub · "+new Date(d.as_of).toLocaleTimeString();
+  }catch(e){if($("#apiStatus"))$("#apiStatus").textContent="Daily prices remain available. Live feed: "+e.message;}
+  finally{liveBusy=false;}
+}
 async function refreshData(){
   try{
     const response=await fetch("./data/market.json?ts="+Date.now(),{cache:"no-store"});
@@ -164,6 +182,8 @@ function bind(){
   const form=$("#addWatch");if(form)form.onclick=()=>{const t=$("#watchInput").value.trim().toUpperCase();if(!/^[A-Z.-]{1,12}$/.test(t))return;const list=JSON.parse(localStorage.getItem("sp-watchlist")||'[]');if(!list.includes(t))list.push(t);localStorage.setItem("sp-watchlist",JSON.stringify(list));$("#watchInput").value="";renderWatch();};
 }
 bind();refreshData();checkBackend();
+setTimeout(refreshLiveQuotes,4000);
+setInterval(refreshLiveQuotes,30000);
 const hash=location.hash.slice(1);if(["portfolio","ailab","alerts"].includes(hash))goPage(hash);
 setInterval(refreshData,5*60*1000);
 })();
