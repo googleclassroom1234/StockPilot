@@ -103,7 +103,7 @@ function placePaperOrder(){
 function renderAlerts(){
   $("#alertRows").innerHTML=alerts.map((a,i)=>{const q=quote(a.ticker),hit=q&&(a.direction==="above"?q.price>=a.price:q.price<=a.price);return '<div class="activity"><i class="activity-icon '+(hit?"blue":"")+'">'+(hit?"!":"♢")+'</i><div><b>'+safe(a.ticker)+' '+(a.direction==="above"?"above":"below")+' '+fmt(a.price)+'</b><small>'+(q?"Last "+fmt(q.price):"Waiting for quote")+(hit?" · THRESHOLD REACHED":"")+'</small></div><button class="remove-watch" data-alert-remove="'+i+'">Remove ×</button></div>';}).join("")||'<p class="muted">No alerts configured.</p>';
 }
-function checkAlerts(){if($("#page-alerts")?.classList.contains("active"))renderAlerts();}
+function checkAlerts(){renderAlerts();}
 async function api(path,options={}){
   if(!apiBase)throw new Error("Add your backend URL in Settings first.");
   const response=await fetch(apiBase.replace(/\/$/,"")+path,{...options,headers:{"Content-Type":"application/json",...(options.headers||{})}});
@@ -156,7 +156,7 @@ function bind(){
   $("#addAlert").onclick=()=>{const ticker=$("#alertTicker").value.trim().toUpperCase(),price=Number($("#alertPrice").value),direction=$("#alertDirection").value;if(!quote(ticker)||!Number.isFinite(price)||price<=0){$("#alertRows").innerHTML='<p class="muted">Choose a ticker in the current market feed and enter a positive target.</p>';return;}alerts.push({ticker,price,direction,created:new Date().toISOString()});saveAlerts();renderAlerts();$("#alertPrice").value="";};
   $("#alertRows").addEventListener("click",e=>{const b=e.target.closest("[data-alert-remove]");if(b){alerts.splice(Number(b.dataset.alertRemove),1);saveAlerts();renderAlerts();}});
   $("#symbolSearch").addEventListener("input",renderScanner);$("#signalFilter").addEventListener("change",renderScanner);$("#sortFilter").addEventListener("change",renderScanner);
-  $("#nav").addEventListener("click",e=>{const a=e.target.closest("[data-page]");if(a&&["portfolio","ailab","alerts","watchlist","markets","backtest","overview","strategies","settings"].includes(a.dataset.page)){setTimeout(()=>{if(a.dataset.page==="portfolio")renderPaper();if(a.dataset.page==="alerts")renderAlerts();if(a.dataset.page==="watchlist")renderWatch();if(a.dataset.page==="markets")renderScanner();},0);}});
+  $("#nav").addEventListener("click",e=>{const a=e.target.closest("[data-page]");if(a&&["portfolio","ailab","alerts","watchlist","markets","backtest","overview","strategies","settings"].includes(a.dataset.page)){setTimeout(()=>{if(a.dataset.page==="portfolio"){$("#pageName").textContent="Paper portfolio";renderPaper();}if(a.dataset.page==="ailab")$("#pageName").textContent="AI Lab";if(a.dataset.page==="alerts")renderAlerts();if(a.dataset.page==="watchlist")renderWatch();if(a.dataset.page==="markets")renderScanner();},0);}});
   document.addEventListener("click",e=>{
     const add=e.target.closest("[data-add]");if(add){e.preventDefault();e.stopImmediatePropagation();const list=JSON.parse(localStorage.getItem("sp-watchlist")||'["NVDA","MSFT","AAPL","META"]');if(!list.includes(add.dataset.add))list.push(add.dataset.add);localStorage.setItem("sp-watchlist",JSON.stringify(list));renderWatch();return;}
     const rem=e.target.closest("[data-remove]");if(rem){e.preventDefault();e.stopImmediatePropagation();const list=JSON.parse(localStorage.getItem("sp-watchlist")||'["NVDA","MSFT","AAPL","META"]').filter(t=>t!==rem.dataset.remove);localStorage.setItem("sp-watchlist",JSON.stringify(list));renderWatch();}
