@@ -58,7 +58,7 @@ Health: http://127.0.0.1:8000/api/health
 
 - Yahoo Finance through yfinance is a convenient public data source, not a guaranteed or exchange-certified feed. This is not tick-by-tick streaming.
 - The scanner score is a transparent technical heuristic, **not** a probability of profit. The AI Lab probabilities are statistical estimates for a five-session positive-return label, not a probability that a trade will make money. The training set uses a fixed current symbol universe and can contain survivorship/selection bias.
-- The ML classifier's label is whether the next five-session return is positive. A chronological holdout is included, but one holdout is not enough to establish a robust edge. Use walk-forward validation, multiple market regimes, and realistic costs.
+- The ML classifier's label is whether the next five-session return is positive. Displayed model scores are not calibrated probabilities. A chronological holdout is included, but one holdout is not enough to establish a robust edge. Current holdout results are close to random, so no predictive edge is demonstrated. Use walk-forward validation, multiple market regimes, and realistic costs.
 - Backtests are hypothetical and do not fully model spread, market impact, taxes, borrow availability, corporate-action timing or order execution.
 - Paper orders never reach a broker. No live-trading integration or live order execution is included.
 - No strategy or model can guarantee profits. StockPilot is research software, not investment advice.
