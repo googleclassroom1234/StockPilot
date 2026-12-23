@@ -51,7 +51,7 @@ function renderMarket(){
 }
 function renderMarketChart(){
   const a=snapshot?.history?.SPY,b=snapshot?.history?.QQQ,canvas=$("#marketChart");
-  if(!canvas||!a?.length)return;
+  if(!canvas||!a?.length||!window.Chart)return;
   const mapA=new Map(a.map(x=>[x.date,x.close])),mapB=new Map((b||[]).map(x=>[x.date,x.close]));
   const labels=a.slice(-180).map(x=>x.date),baseA=mapA.get(labels[0])||1,baseB=mapB.get(labels[0])||1;
   const one=labels.map(d=>(mapA.get(d)||baseA)/baseA*100),two=labels.map(d=>(mapB.get(d)||baseB)/baseB*100);
@@ -73,7 +73,7 @@ function runRealBacktest(){
   const mean=rets.reduce((s,v)=>s+v,0)/rets.length,sd=Math.sqrt(rets.reduce((s,v)=>s+(v-mean)**2,0)/rets.length),sharpe=sd?mean/sd*Math.sqrt(252):0;
   $("#btReturn").textContent=((equity/capital-1)*100).toFixed(2)+"%";$("#btBenchmark").textContent=((hold/capital-1)*100).toFixed(2)+"%";$("#btDrawdown").textContent=(maxDD*100).toFixed(2)+"%";$("#btSharpe").textContent=sharpe.toFixed(2);
   $("#btCaption").textContent=ticker+" · "+raw.length+" daily observations · real historical snapshot";
-  const canvas=$("#backtestChart"),old=Chart.getChart(canvas);if(old)old.destroy();
+  const canvas=$("#backtestChart");if(!window.Chart)return;const old=Chart.getChart(canvas);if(old)old.destroy();
   new Chart(canvas,{type:"line",data:{labels:raw.slice(1).map(x=>x.date),datasets:[{label:"Strategy",data:curve,borderColor:"#5aa2ff",pointRadius:0,borderWidth:2},{label:"Buy & hold",data:bench,borderColor:"#75839a",pointRadius:0,borderWidth:1.5}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:"#9eabc0"}}},scales:{x:{grid:{display:false},ticks:{color:"#68758b",maxTicksLimit:7}},y:{grid:{color:"#1a2231"},ticks:{color:"#68758b"}}}}});
 }
 function paperSummary(){
@@ -125,7 +125,7 @@ async function refreshData(){
     if($("#opportunityRows")) $("#opportunityRows").innerHTML='<tr><td colspan="5">Waiting for market data snapshot.</td></tr>';
     if($("#scannerRows")) $("#scannerRows").innerHTML='<tr><td colspan="8">Waiting for market data snapshot.</td></tr>';
     ["spxValue","qqqValue","diaValue"].forEach(id=>{if($("#"+id)) $("#"+id).textContent="—";});
-    const canvas=$("#marketChart"); if(canvas&&window.Chart.getChart(canvas)) window.Chart.getChart(canvas).destroy();
+    const canvas=$("#marketChart"); if(canvas&&window.Chart&&window.Chart.getChart(canvas)) window.Chart.getChart(canvas).destroy();
     const tag=document.querySelector(".page-heading .demo-tag"); if(tag) tag.textContent="WAITING FOR FEED";
   }
 }
